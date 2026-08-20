@@ -40,6 +40,20 @@
    (منزوعة التعليق -- ) الخاصة بـ `storage.objects`.
 5. من **Authentication > Providers** تأكد أن Email/Password مفعّل.
 
+إذا كنت قد شغّلت النسخة السابقة من `schema.sql` قبل إضافة الربط السحابي، شغّل هذا الاستعلام مرة واحدة في **SQL Editor**:
+
+```sql
+create table if not exists user_state (
+   user_id uuid primary key references auth.users(id) on delete cascade,
+   data jsonb not null default '{}'::jsonb,
+   updated_at timestamptz default now()
+);
+alter table user_state enable row level security;
+create policy "user_state_own" on user_state for all
+   using (auth.uid() = user_id)
+   with check (auth.uid() = user_id);
+```
+
 ---
 
 ## الخطوة 3: النشر على Vercel أو GitHub Pages
@@ -51,4 +65,4 @@
 
 في Vercel اختر مجلد المشروع كـ **Root Directory**، واترك **Build Command** فارغاً لأن المشروع static، ثم انشره. ويمكن استخدام GitHub Pages بالطريقة الموضحة أعلاه.
 
-> تنبيه: ملف `supabase/schema.sql` يجهز قاعدة البيانات، لكن الواجهة الحالية ما زالت تستخدم التخزين المحلي في المتصفح ولم تُربط بعد بـ Supabase Auth أو جداول Supabase. لا تضع `service_role key` داخل ملفات الواجهة العامة.
+> تنبيه: الواجهة تستخدم Supabase Auth وحفظ حالة النظام في جدول `user_state`، مع نسخة محلية احتياطية. لا تضع `service_role key` داخل ملفات الواجهة العامة.

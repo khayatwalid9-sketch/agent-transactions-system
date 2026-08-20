@@ -124,6 +124,14 @@ create table if not exists profiles (
   created_at timestamptz default now()
 );
 
+-- ---------- حالة النظام لكل مستخدم ----------
+-- تحفظ بيانات الواجهة المشتركة بصيغة JSON، مع بقاء الملفات في Storage.
+create table if not exists user_state (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz default now()
+);
+
 -- ============================================================
 -- Row Level Security: أي مستخدم مسجّل دخوله (Authenticated) يمكنه
 -- القراءة والكتابة الكاملة — لأن البيانات مشتركة بين كل الفريق.
@@ -139,6 +147,7 @@ alter table audit_log enable row level security;
 alter table notifications enable row level security;
 alter table app_settings enable row level security;
 alter table profiles enable row level security;
+alter table user_state enable row level security;
 
 do $$
 declare t text;
@@ -154,6 +163,7 @@ create policy "profiles_select_own_or_admin" on profiles for select using (
 );
 create policy "profiles_update_own" on profiles for update using (auth.uid() = id);
 create policy "profiles_insert_self" on profiles for insert with check (auth.uid() = id);
+create policy "user_state_own" on user_state for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 -- ============================================================
 -- Storage: دلو (bucket) للمرفقات — أنشئه من Storage > New bucket

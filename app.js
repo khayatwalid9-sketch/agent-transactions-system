@@ -10,6 +10,14 @@
   });
 })();
 
+// ===================== SUPABASE =====================
+const SUPABASE_URL = 'https://mojmveoacebjtilsfqhy.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_nuMQUdJVi-UgK4ZExyj-fQ_u2Ai2H4F';
+const supabaseClient = window.supabase && SUPABASE_ANON_KEY
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  : null;
+let supabaseUser = null;
+
 // ===================== STATE =====================
 let state = {
   companies: [], renewals: [], employees: [], tasks: [], taskCompletions: [],
@@ -291,10 +299,18 @@ function hashPass(pass) { let h = 0; for (let i = 0; i < pass.length; i++) { h =
 function showLogin() { document.getElementById('loginForm').style.display = 'block'; document.getElementById('registerForm').style.display = 'none'; }
 function showRegister() { document.getElementById('loginForm').style.display = 'none'; document.getElementById('registerForm').style.display = 'block'; }
 
-function doLogin() {
+async function doLogin() {
   const u = document.getElementById('loginUser').value.trim();
   const p = document.getElementById('loginPass').value;
   if (!u || !p) { alert(T('الرجاء إدخال اسم المستخدم وكلمة المرور')); return; }
+  if (supabaseClient) {
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email: u, password: p });
+    if (error) { alert(error.message || T('اسم المستخدم أو كلمة المرور غير صحيحة')); return; }
+    supabaseUser = data.user;
+    const profile = await loadSupabaseProfile(supabaseUser.id);
+    loginUser({ id: supabaseUser.id, username: supabaseUser.email || u, email: supabaseUser.email || u, role: profile?.role || 'user' });
+    return;
+  }
   const users = loadUsers();
   const found = users.find(x => x.username === u && x.passwordHash === hashPass(p));
   if (!found) { alert(T('اسم المستخدم أو كلمة المرور غير صحيحة')); return; }
@@ -302,23 +318,31 @@ function doLogin() {
 }
 function loginAsGuest() { loginUser({ username: 'guest', role: 'user' }); }
 
-function loginUser(user) {
+async function loginUser(user) {
   state.currentUser = user;
   currentUserKey = getUserStorageKey(user.username);
   document.getElementById('loginScreen').style.display = 'none';
   document.getElementById('app').style.display = 'block';
   document.getElementById('userNameDisplay').textContent = user.username + (user.role === 'admin' ? T(' (مدير)') : '');
-  loadState();
+  await loadState();
 }
 function doLogout() { if (!confirm(T('تسجيل الخروج؟'))) return; location.reload(); }
 
-function doRegister() {
+async function doRegister() {
   const u = document.getElementById('regUser').value.trim();
   const p = document.getElementById('regPass').value;
   const p2 = document.getElementById('regPass2').value;
   if (!u || !p) { alert(T('الرجاء ملء جميع الحقول')); return; }
   if (p !== p2) { alert(T('كلمتا المرور غير متطابقتين')); return; }
   if (u.length < 3) { alert(T('اسم المستخدم قصير جداً')); return; }
+  if (supabaseClient) {
+    if (!u.includes('@')) { alert('أدخل البريد الإلكتروني المستخدم في Supabase'); return; }
+    const { error } = await supabaseClient.auth.signUp({ email: u, password: p });
+    if (error) { alert(error.message); return; }
+    alert(T('تم إنشاء الحساب بنجاح! يمكنك الآن تسجيل الدخول.'));
+    showLogin();
+    return;
+  }
   let users = loadUsers();
   if (users.find(x => x.username === u)) { alert(T('اسم المستخدم موجود مسبقاً')); return; }
   users.push({ id: uid(), username: u, passwordHash: hashPass(p), role: 'user', createdAt: Date.now() });
@@ -350,6 +374,11 @@ function deleteUser(id) {
   if (!confirm(T('حذف المستخدم؟ لن يحذف بياناته المخزّنة.'))) return;
   users = users.filter(x => x.id !== id); saveUsers(users); renderUsers();
 }
+async function loadSupabaseProfile(userId) {
+  if (!supabaseClient) return null;
+  const { data } = await supabaseClient.from('profiles').select('role, username').eq('id', userId).maybeSingle();
+  return data || null;
+}
 function renderUsers() {
   const list = document.getElementById('userList');
   const users = loadUsers();
@@ -361,7 +390,11 @@ function renderUsers() {
 async function loadState() {
   document.getElementById('loadingScreen').style.display = 'flex';
   try {
-    const raw = localStorage.getItem(currentUserKey);
+    let raw = localStorage.getItem(currentUserKey);
+    if (supabaseClient && supabaseUser) {
+      const { data, error } = await supabaseClient.from('user_state').select('data').eq('user_id', supabaseUser.id).maybeSingle();
+      if (!error && data?.data) raw = JSON.stringify(data.data);
+    }
     if (raw) {
       const key = state.currentUser ? state.currentUser.passwordHash || '' : '';
       const decrypted = key ? xorDecrypt(raw, key) : raw;
@@ -406,6 +439,13 @@ async function saveState() {
     const key = state.currentUser ? state.currentUser.passwordHash || '' : '';
     const encrypted = key ? xorEncrypt(json, key) : json;
     localStorage.setItem(currentUserKey, encrypted);
+    if (supabaseClient && supabaseUser) {
+      const cloudState = JSON.parse(json);
+      delete cloudState.currentUser;
+      delete cloudState.users;
+      const { error } = await supabaseClient.from('user_state').upsert({ user_id: supabaseUser.id, data: cloudState, updated_at: new Date().toISOString() });
+      if (error) throw error;
+    }
     flashSaved();
   } catch (e) { console.error('تعذر الحفظ', e); alert(T('تعذر حفظ البيانات.')); }
 }
