@@ -14,15 +14,15 @@
   <div class="login-box">
     <button class="dark-toggle" onclick="togglePreLoginLanguage()" id="langTogglePreLogin" title="Switch language / تبديل اللغة" style="font-family:Arial,sans-serif;font-weight:700;font-size:12px;position:absolute;top:14px;inset-inline-end:14px;">EN</button>
     <h2>تسجيل الدخول</h2>
-    <p>النظام يدعم حسابات متعددة — كل مستخدم له بياناته المنفصلة</p>
+    <p>استخدم البريد الإلكتروني وكلمة المرور المسجلين في Supabase</p>
     <div id="loginForm">
-      <div class="field"><label>اسم المستخدم</label><input type="text" id="loginUser" placeholder="مثال: admin"></div>
+      <div class="field"><label>البريد الإلكتروني</label><input type="email" id="loginUser" autocomplete="email" placeholder="مثال: name@example.com"></div>
       <div class="field"><label>كلمة المرور</label><input type="password" id="loginPass" placeholder="••••••"></div>
       <button class="btn" onclick="doLogin()">دخول</button>
       <div class="login-actions"><a onclick="showRegister()">إنشاء حساب جديد</a><span style="color:var(--ink-soft)">أو</span><a onclick="loginAsGuest()">دخول كضيف</a></div>
     </div>
     <div id="registerForm" style="display:none;">
-      <div class="field"><label>اسم المستخدم</label><input type="text" id="regUser" placeholder="بدون مسافات"></div>
+      <div class="field"><label>البريد الإلكتروني</label><input type="email" id="regUser" autocomplete="email" placeholder="name@example.com"></div>
       <div class="field"><label>كلمة المرور</label><input type="password" id="regPass" placeholder="••••••"></div>
       <div class="field"><label>تأكيد كلمة المرور</label><input type="password" id="regPass2" placeholder="••••••"></div>
       <button class="btn" onclick="doRegister()">إنشاء الحساب</button>

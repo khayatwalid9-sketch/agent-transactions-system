@@ -304,11 +304,22 @@ async function doLogin() {
   const p = document.getElementById('loginPass').value;
   if (!u || !p) { alert(T('الرجاء إدخال اسم المستخدم وكلمة المرور')); return; }
   if (supabaseClient) {
-    const { data, error } = await supabaseClient.auth.signInWithPassword({ email: u, password: p });
-    if (error) { alert(error.message || T('اسم المستخدم أو كلمة المرور غير صحيحة')); return; }
-    supabaseUser = data.user;
-    const profile = await loadSupabaseProfile(supabaseUser.id);
-    loginUser({ id: supabaseUser.id, username: supabaseUser.email || u, email: supabaseUser.email || u, role: profile?.role || 'user' });
+    if (!u.includes('@')) { alert('أدخل البريد الإلكتروني نفسه الذي سجلت به في Supabase.'); return; }
+    try {
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email: u, password: p });
+      if (error) {
+        const message = error.message.toLowerCase().includes('email not confirmed')
+          ? 'أكد بريدك الإلكتروني من الرسالة التي أرسلها Supabase ثم حاول مرة أخرى.'
+          : (error.message || T('اسم المستخدم أو كلمة المرور غير صحيحة'));
+        alert(message);
+        return;
+      }
+      supabaseUser = data.user;
+      const profile = await loadSupabaseProfile(supabaseUser.id);
+      await loginUser({ id: supabaseUser.id, username: supabaseUser.email || u, email: supabaseUser.email || u, role: profile?.role || 'user' });
+    } catch (error) {
+      alert('تعذر الاتصال بـ Supabase. تحقق من اتصال الإنترنت ثم حاول مرة أخرى.');
+    }
     return;
   }
   const users = loadUsers();
