@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام إدارة معاملات المندوب العام — النسخة الشاملة المحسّنة</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===================== LOGIN SCREEN ===================== -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-box">
+    <button class="dark-toggle" onclick="togglePreLoginLanguage()" id="langTogglePreLogin" title="Switch language / تبديل اللغة" style="font-family:Arial,sans-serif;font-weight:700;font-size:12px;position:absolute;top:14px;inset-inline-end:14px;">EN</button>
+    <h2>تسجيل الدخول</h2>
+    <p>النظام يدعم حسابات متعددة — كل مستخدم له بياناته المنفصلة</p>
+    <div id="loginForm">
+      <div class="field"><label>اسم المستخدم</label><input type="text" id="loginUser" placeholder="مثال: admin"></div>
+      <div class="field"><label>كلمة المرور</label><input type="password" id="loginPass" placeholder="••••••"></div>
+      <button class="btn" onclick="doLogin()">دخول</button>
+      <div class="login-actions"><a onclick="showRegister()">إنشاء حساب جديد</a><span style="color:var(--ink-soft)">أو</span><a onclick="loginAsGuest()">دخول كضيف</a></div>
+    </div>
+    <div id="registerForm" style="display:none;">
+      <div class="field"><label>اسم المستخدم</label><input type="text" id="regUser" placeholder="بدون مسافات"></div>
+      <div class="field"><label>كلمة المرور</label><input type="password" id="regPass" placeholder="••••••"></div>
+      <div class="field"><label>تأكيد كلمة المرور</label><input type="password" id="regPass2" placeholder="••••••"></div>
+      <button class="btn" onclick="doRegister()">إنشاء الحساب</button>
+      <div class="login-actions"><a onclick="showLogin()">← العودة لتسجيل الدخول</a></div>
+    </div>
+  </div>
+</div>
+
+<div class="loading-screen" id="loadingScreen">
+  <div class="spinner"></div>
+  <div style="font-family:'Cairo',sans-serif;font-size:13px;color:var(--ink-soft);">جارٍ تحميل البيانات…</div>
+</div>
+
+<div class="wrap" id="app" style="display:none;">
+<div class="app-shell">
+<nav class="sidebar" id="sidebarNav">
+  <div class="sidebar-brand">
+    <div class="seal-logo">م.ع</div>
+    <div class="sb-title">نظام إدارة معاملات المندوب العام</div>
+  </div>
+  <div class="sidebar-tabs">
+    <button class="tab-btn active" data-tab="dashboard">📊 لوحة التحكم</button>
+    <button class="tab-btn" data-tab="renewals">📁 التجديدات والمعاملات</button>
+    <button class="tab-btn" data-tab="companies">🏢 الشركات</button>
+    <button class="tab-btn" data-tab="employees">👥 الموظفون</button>
+    <button class="tab-btn" data-tab="tasks">✅ المهام اليومية</button>
+    <button class="tab-btn" data-tab="alerts">🔔 التنبيهات <span class="tab-badge" id="tabAlertBadge" style="display:none;"></span></button>
+    <button class="tab-btn" data-tab="reports">📊 التقارير والتصدير</button>
+    <button class="tab-btn" data-tab="settings">⚙️ الإعدادات</button>
+  </div>
+</nav>
+<div class="main-col">
+  <div class="header">
+    <div class="header-left">
+      <div><h1>نظام إدارة معاملات المندوب العام</h1><p>متابعة الشركات، التجديدات، الموظفين، والمهام اليومية</p></div>
+    </div>
+    <div class="header-search">
+      <input type="text" id="unifiedSearch" placeholder="بحث موحّد… (Ctrl+F)">
+      <button class="clear-search" onclick="clearUnifiedSearch()" style="display:none;" id="clearSearchBtn">✕</button>
+      <div class="search-results-dropdown" id="searchDropdown"></div>
+    </div>
+    <div class="header-right">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <div class="notif-bell" onclick="toggleNotifDropdown()" id="notifBell">🔔<span class="notif-badge" id="notifBadge" style="display:none;">0</span></div>
+        <div class="notif-dropdown" id="notifDropdown"></div>
+        <button class="dark-toggle" onclick="toggleDarkMode()" title="تبديل الوضع الليلي">🌙</button>
+        <button class="dark-toggle" onclick="toggleLanguage()" id="langToggle" title="Switch language / تبديل اللغة" style="font-family:Arial,sans-serif;font-weight:700;font-size:12px;">EN</button>
+      </div>
+      <div class="user-chip" id="userChip">👤 <span id="userNameDisplay">—</span></div>
+      <div class="date-badge" id="todayBadge"></div>
+      <div style="font-size:11px;cursor:pointer;text-decoration:underline;" onclick="doLogout()">تسجيل الخروج</div>
+    </div>
+  </div>
+
+  <div class="alert-banner" id="alertBanner">
+    <div class="ab-text">⚠️ <span id="alertBannerText"></span></div>
+    <div class="ab-actions">
+      <button onclick="goToAlertsTab()">عرض التنبيهات</button>
+      <button onclick="playAlertSound()">🔊 تذكير صوتي</button>
+      <button class="ab-close" onclick="dismissAlertBanner()">✕</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="monthlyModal">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeMonthlyModal()">✕</button>
+      <h3>📊 التقرير الشهري التلقائي</h3>
+      <div class="monthly-modal-content" id="monthlyModalContent"></div>
+      <div style="margin-top:14px;display:flex;gap:8px;">
+        <button class="btn small" onclick="printMonthlyReport()">🖨️ طباعة</button>
+        <button class="btn secondary small" onclick="closeMonthlyModal()">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="companyModal">
+    <div class="modal-box" id="companyModalBox">
+      <button class="modal-close" onclick="closeCompanyModal()">✕</button>
+      <div id="companyModalContent"></div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card c-total"><div class="stat-seal" id="statTotalSeal">0</div><div class="stat-info"><div class="num" id="statTotalNum">0</div><div class="label">شركة مسجّلة</div></div></div>
+    <div class="stat-card c-overdue"><div class="stat-seal" id="statOverdueSeal">0</div><div class="stat-info"><div class="num" id="statOverdueNum">0</div><div class="label">معاملة متأخرة</div></div></div>
+    <div class="stat-card c-urgent"><div class="stat-seal" id="statUrgentSeal">0</div><div class="stat-info"><div class="num" id="statUrgentNum">0</div><div class="label"><span>عاجلة (</span><span id="lblUrgentDays">7</span><span> أيام)</span></div></div></div>
+    <div class="stat-card c-soon"><div class="stat-seal" id="statSoonSeal">0</div><div class="stat-info"><div class="num" id="statSoonNum">0</div><div class="label"><span>قريبة (</span><span id="lblSoonDays">30</span><span> يوم)</span></div></div></div>
+    <div class="stat-card c-tasks"><div class="stat-seal" id="statTasksSeal">0</div><div class="stat-info"><div class="num" id="statTasksNum">0</div><div class="label">مهمة معلّقة اليوم</div></div></div>
+    <div class="stat-card c-employees"><div class="stat-seal" id="statEmpSeal">0</div><div class="stat-info"><div class="num" id="statEmpNum">0</div><div class="label">موظف مسجّل</div></div></div>
+  </div>
+
+
+
+  <!-- DASHBOARD -->
+  <div class="panel active" id="panel-dashboard">
+    <div class="section-head"><h2>لوحة التحكم — Dashboard</h2></div>
+    <div class="dashboard-grid">
+      <div class="dashboard-card">
+        <h3>📈 توزيع حالة المعاملات</h3>
+        <div class="chart-container"><svg id="statusPieChart" width="200" height="200" viewBox="0 0 200 200"></svg></div>
+        <div class="chart-legend" id="statusChartLegend"></div>
+      </div>
+      <div class="dashboard-card">
+        <h3>🏢 أعلى الشركات (عدد المعاملات)</h3>
+        <div id="topCompaniesChart"></div>
+      </div>
+      <div class="dashboard-card">
+        <h3>💰 إجمالي المصروفات الشهرية</h3>
+        <div id="expensesChart"></div>
+      </div>
+      <div class="dashboard-card">
+        <h3>⚡ مؤشر أداء المندوب</h3>
+        <div class="perf-box">
+          <div class="perf-number" id="perfNumber">0</div>
+          <div class="perf-info"><div>معاملة مكتملة هذا الشهر</div><div id="perfCompare">—</div></div>
+        </div>
+        <div class="perf-bar"><div class="perf-bar-inner" id="perfBar" style="width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RENEWALS -->
+  <div class="panel" id="panel-renewals">
+    <div class="section-head">
+      <h2>سجل التجديدات والمعاملات</h2>
+      <div style="display:flex;gap:8px;">
+        <button class="btn secondary small" onclick="showArchivedRenewals()">📦 المعاملات المؤرشفة</button>
+        <button class="btn" id="btnShowRenewalForm">+ إضافة معاملة</button>
+      </div>
+    </div>
+    <div class="form-card" id="renewalForm">
+      <div class="form-grid">
+        <div class="field"><label>الشركة</label><select id="rCompany"></select></div>
+        <div class="field"><label>الموظف المعني (اختياري)</label><select id="rEmployee"><option value="">— لا يوجد —</option></select></div>
+        <div class="field"><label>نوع المعاملة</label><select id="rType" onchange="applyTemplate()"><option value="">— اختر قالب —</option><option value="custom">➕ إدخال يدوي</option><option value="تجديد رخصة تجارية">تجديد رخصة تجارية</option><option value="تجديد سجل تجاري">تجديد سجل تجاري</option><option value="تجديد إقامة موظف">تجديد إقامة موظف</option><option value="تجديد بطاقة عمل">تجديد بطاقة عمل</option><option value="تجديد استمارة مركبة">تجديد استمارة مركبة (سيارة)</option><option value="تجديد رخصة قيادة">تجديد رخصة قيادة</option><option value="تجديد تأمين مركبة">تجديد تأمين مركبة</option><option value="تجديد جواز سفر">تجديد جواز سفر</option><option value="معاملة بلدية">معاملة بلدية</option><option value="معاملة بنكية">معاملة بنكية</option><option value="أخرى">أخرى</option></select></div>
+        <div class="field"><label>وصف / اسم المعاملة</label><input type="text" id="rTitle" placeholder="مثال: تجديد رخصة فرع الوكرة"></div>
+        <div class="field"><label>تاريخ الاستحقاق</label><input type="date" id="rDate"></div>
+        <div class="field"><label>التكلفة / المصروفات (ريال)</label><input type="number" id="rCost" placeholder="0" min="0"></div>
+        <div class="field"><label>حالة المعاملة</label><select id="rStatus"><option value="جديدة">🆕 جديدة</option><option value="قيد التنفيذ">🔄 قيد التنفيذ</option><option value="بانتظار المستند">⏳ بانتظار المستند</option><option value="مكتملة">✅ مكتملة</option></select></div>
+      </div>
+      <div class="field" style="margin-bottom:12px;"><label>ملاحظات</label><textarea id="rNotes" rows="2" placeholder="اختياري"></textarea></div>
+      <div class="field attach-field">
+        <label>المرفقات — اسحب الملفات هنا</label>
+        <div class="attach-drop" id="rAttachDrop" onclick="document.getElementById('rFile').click()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event,'renewal')">📎 اسحب الملفات هنا أو اضغط لإضافة صور أو ملفات</div>
+        <input type="file" id="rFile" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx" style="display:none;">
+        <div class="attach-grid" id="rAttachGrid"></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn" id="btnSaveRenewal">حفظ المعاملة</button>
+        <button class="btn secondary" id="btnCancelRenewal">إلغاء</button>
+      </div>
+    </div>
+    <div class="filters">
+      <select id="filterCompany"><option value="">كل الشركات</option></select>
+      <select id="filterStatus"><option value="">كل الحالات الزمنية</option><option value="overdue">متأخرة</option><option value="soon">قريبة</option><option value="ok">ضمن الوقت</option></select>
+      <select id="filterRenewalStatus"><option value="">كل مراحل المعاملة</option><option value="جديدة">جديدة</option><option value="قيد التنفيذ">قيد التنفيذ</option><option value="بانتظار المستند">بانتظار المستند</option><option value="مكتملة">مكتملة</option></select>
+      <input type="text" id="filterSearch" placeholder="بحث بالاسم…">
+    </div>
+    <div class="renewal-list" id="renewalList"></div>
+  </div>
+
+  <!-- COMPANIES -->
+  <div class="panel" id="panel-companies">
+    <div class="section-head"><h2>شركات المجموعة</h2><button class="btn" id="btnShowCompanyForm">+ إضافة شركة</button></div>
+    <div class="form-card" id="companyForm">
+      <div class="form-grid">
+        <div class="field"><label>اسم الشركة</label><input type="text" id="cName" placeholder="مثال: مجموعة الفلاح التجارية"></div>
+        <div class="field"><label>رقم السجل التجاري</label><input type="text" id="cCR" placeholder="CR Number"></div>
+        <div class="field"><label>العنوان</label><input type="text" id="cAddress" placeholder="عنوان الشركة"></div>
+        <div class="field"><label>رابط خرائط Google</label><input type="url" id="cMapLink" placeholder="https://maps.google.com/..."></div>
+        <div class="field"><label>لون مميز (HEX)</label><input type="color" id="cColor" value="#A87C3F"></div>
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label>جهات الاتصال</label>
+        <div id="contactsContainer"></div>
+        <button class="btn secondary small" onclick="addContactField()" style="margin-top:6px;">+ إضافة جهة اتصال</button>
+      </div>
+      <div class="field" style="margin-bottom:12px;"><label>ملاحظات</label><textarea id="cNotes" rows="2" placeholder="اختياري"></textarea></div>
+      <div class="field attach-field">
+        <label>شعار الشركة (صورة)</label>
+        <div class="attach-drop" id="cLogoDrop" onclick="document.getElementById('cLogoFile').click()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event,'companyLogo')">🖼️ اسحب الشعار هنا أو اضغط لاختيار صورة</div>
+        <input type="file" id="cLogoFile" accept="image/*" style="display:none;">
+        <div class="attach-grid" id="cLogoGrid"></div>
+      </div>
+      <div class="field attach-field">
+        <label>المرفقات الأخرى</label>
+        <div class="attach-drop" id="cAttachDrop" onclick="document.getElementById('cFile').click()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event,'company')">📎 اسحب الملفات هنا أو اضغط لإضافة صور أو ملفات</div>
+        <input type="file" id="cFile" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx" style="display:none;">
+        <div class="attach-grid" id="cAttachGrid"></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn" id="btnSaveCompany">حفظ الشركة</button>
+        <button class="btn secondary" id="btnCancelCompany">إلغاء</button>
+      </div>
+    </div>
+    <div class="company-grid" id="companyGrid"></div>
+  </div>
+
+  <!-- EMPLOYEES -->
+  <div class="panel" id="panel-employees">
+    <div class="section-head"><h2>الموظفون والإقامات</h2><button class="btn" id="btnShowEmployeeForm">+ إضافة موظف</button></div>
+    <div class="form-card" id="employeeForm">
+      <div class="form-grid">
+        <div class="field"><label>الشركة</label><select id="eCompany"></select></div>
+        <div class="field"><label>اسم الموظف</label><input type="text" id="eName" placeholder="الاسم الكامل"></div>
+        <div class="field"><label>رقم الإقامة / الهوية</label><input type="text" id="eResidency" placeholder="رقم الإقامة"></div>
+        <div class="field"><label>المسمى الوظيفي</label><input type="text" id="eJob" placeholder="مثال: محاسب"></div>
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label>تواريخ الانتهاء المتعددة (إقامة، جواز سفر، رخصة قيادة…)</label>
+        <div id="datesContainer"></div>
+        <button class="btn secondary small" onclick="addDateField()" style="margin-top:6px;">+ إضافة تاريخ انتهاء</button>
+      </div>
+      <div class="field" style="margin-bottom:12px;"><label>ملاحظات</label><textarea id="eNotes" rows="2" placeholder="اختياري"></textarea></div>
+      <div class="field attach-field">
+        <label>المرفقات — اسحب الملفات هنا</label>
+        <div class="attach-drop" id="eAttachDrop" onclick="document.getElementById('eFile').click()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event,'employee')">📎 اسحب الملفات هنا أو اضغط لإضافة صور أو ملفات</div>
+        <input type="file" id="eFile" multiple accept="image/*,.pdf,.doc,.docx" style="display:none;">
+        <div class="attach-grid" id="eAttachGrid"></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn" id="btnSaveEmployee">حفظ الموظف</button>
+        <button class="btn secondary" id="btnCancelEmployee">إلغاء</button>
+      </div>
+    </div>
+    <div class="filters">
+      <select id="filterEmpCompany"><option value="">كل الشركات</option></select>
+      <select id="filterEmpStatus"><option value="">كل الحالات</option><option value="overdue">منتهية</option><option value="soon">قريبة</option><option value="ok">سارية</option></select>
+      <input type="text" id="filterEmpSearch" placeholder="بحث بالاسم أو الرقم…">
+    </div>
+    <div class="employee-grid" id="employeeGrid"></div>
+  </div>
+
+  <!-- TASKS -->
+  <div class="panel" id="panel-tasks">
+    <div class="section-head"><h2>المهام اليومية</h2></div>
+    <div id="taskStatsBar" class="task-stats-bar"></div>
+    <div class="task-add">
+      <input type="text" id="taskInput" placeholder="أضف مهمة جديدة…">
+      <select id="taskCompany">
+        <option value="">🏢 بدون شركة</option>
+      </select>
+      <select id="taskPriority">
+        <option value="">أولوية عادية</option>
+        <option value="urgent">🔴 عاجلة</option>
+      </select>
+      <input type="date" id="taskDueDate" title="موعد الاستحقاق">
+      <select id="taskRecurrence">
+        <option value="">مرة واحدة</option>
+        <option value="daily">🔄 يومية</option>
+        <option value="weekly">🔄 أسبوعية</option>
+        <option value="monthly">🔄 شهرية</option>
+      </select>
+      <button class="btn" id="btnAddTask">إضافة</button>
+    </div>
+    <div class="task-filters">
+      <select id="filterTaskCompany"><option value="">كل الشركات</option></select>
+      <select id="filterTaskPriority"><option value="">كل الأولويات</option><option value="urgent">🔴 العاجلة فقط</option></select>
+      <select id="filterTaskStatus"><option value="">كل المهام</option><option value="pending">غير منجزة</option><option value="done">منجزة</option><option value="overdue">متأخرة عن الاستحقاق</option></select>
+    </div>
+    <div class="task-list" id="taskList"></div>
+  </div>
+
+  <!-- ALERTS -->
+  <div class="panel" id="panel-alerts">
+    <div class="section-head"><h2>تنبيهات انتهاء الآجال</h2></div>
+    <div class="alert-settings">
+      <div class="field"><label>تنبيه "قريبة" قبل الاستحقاق بـ</label><select id="setAlertDays"><option value="15">15 يوم</option><option value="30">30 يوم</option><option value="45">45 يوم</option><option value="60">60 يوم</option><option value="90">90 يوم</option></select></div>
+      <div class="field"><label>تنبيه "عاجلة" قبل الاستحقاق بـ</label><select id="setUrgentDays"><option value="3">3 أيام</option><option value="7">7 أيام</option><option value="10">10 أيام</option><option value="14">14 يوم</option></select></div>
+      <div style="flex:1;min-width:10px;"></div>
+      <div class="field" style="min-width:220px;">
+        <button class="btn secondary small" id="btnEnableNotif" type="button">🔔 تفعيل تنبيهات المتصفح</button>
+        <div class="notif-status" id="notifStatus"></div>
+      </div>
+    </div>
+    <div id="alertsContent"></div>
+  </div>
+
+  <!-- REPORTS -->
+  <div class="panel" id="panel-reports">
+    <div class="section-head"><h2>التقارير والتصدير</h2></div>
+    <div class="report-actions">
+      <button class="btn secondary" onclick="exportJSON()">📥 تصدير JSON (نسخة احتياطية)</button>
+      <button class="btn secondary" onclick="exportExcel()">📊 تصدير Excel (CSV)</button>
+      <button class="btn secondary" onclick="document.getElementById('importFile').click()">📤 استيراد JSON</button>
+      <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importJSON(event)">
+      <button class="btn secondary" onclick="document.getElementById('importCSVFile').click()">📤 استيراد Excel/CSV</button>
+      <input type="file" id="importCSVFile" accept=".csv,.xlsx,.xls" style="display:none;" onchange="importCSV(event)">
+      <button class="btn ok" onclick="printMonthlyReport()">🖨️ طباعة تقرير المعاملات القادمة</button>
+      <button class="btn gold" onclick="sendReportToManagement()">📧 نموذج بريد جاهز للإدارة</button>
+    </div>
+    <div class="report-card" id="monthlyReportPreview">
+      <h3>معاينة تقرير المعاملات والإقامات القادمة</h3>
+      <div id="reportPreviewContent"></div>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="panel" id="panel-settings">
+    <div class="section-head"><h2>الإعدادات</h2></div>
+    <div class="report-card">
+      <h3>👥 إدارة المستخدمين</h3>
+      <div class="user-list" id="userList"></div>
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="field"><label>اسم المستخدم الجديد</label><input type="text" id="newUserName" placeholder="بدون مسافات"></div>
+        <div class="field"><label>كلمة المرور</label><input type="password" id="newUserPass" placeholder="••••••"></div>
+        <div class="field"><label>الصلاحية</label><select id="newUserRole"><option value="user">مستخدم عادي</option><option value="admin">مدير</option></select></div>
+      </div>
+      <div style="margin-top:10px;"><button class="btn small" onclick="addUser()">+ إضافة مستخدم</button></div>
+    </div>
+    <div class="report-card">
+      <h3>📋 سجل التدقيق (آخر 100 فعل)</h3>
+      <div class="audit-list" id="auditList"></div>
+    </div>
+    <div style="text-align:center;margin-top:30px;">
+      <button class="reset-link" id="btnReset">مسح جميع البيانات والبدء من جديد</button>
+    </div>
+  </div>
+</div><!-- /main-col -->
+</div><!-- /app-shell -->
+</div><!-- /wrap -->
+
+<input type="file" id="taskFileShared" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx" style="display:none;">
+
+<div class="lightbox" id="lightbox" onclick="if(event.target===this) closeLightbox();">
+  <button class="lb-close" onclick="closeLightbox()">✕</button>
+  <img id="lightboxImg" src="">
+  <div class="lb-name" id="lightboxName"></div>
+</div>
+
+<div class="savebar" id="saveBar">تم الحفظ ✓</div>
+<div class="kb-hint" id="kbHint">⌨️ اختصارات: Ctrl+N معاملة جديدة | Ctrl+S حفظ | Ctrl+F بحث | Ctrl+D لوحة التحكم</div>
+
+<script src="app.js"></script>
+</body>
+</html>
