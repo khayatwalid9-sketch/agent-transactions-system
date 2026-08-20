@@ -436,7 +436,6 @@ async function loadState() {
     updateNotifStatus();
     checkAndNotify(false);
     checkMonthlyReport();
-    setupAutoBackup();
     setupKeyboardShortcuts();
     // إعادة فحص المهام المتكررة كل دقيقة (لتغطية حالة بقاء الصفحة مفتوحة عبر منتصف الليل)
     setInterval(() => { checkRecurringTasks(); renderTasks(); renderStats(); }, 60000);
@@ -1386,24 +1385,6 @@ function toggleDarkMode() {
   if (state.settings.darkMode) document.body.classList.add('dark-mode');
   else document.body.classList.remove('dark-mode');
   saveState();
-}
-
-// ===================== AUTO BACKUP =====================
-function setupAutoBackup() {
-  if (!state.settings.autoBackup) return;
-  const today = new Date().toISOString().slice(0, 10);
-  if (state.settings.lastBackupDate === today) return;
-  // Weekly backup check
-  const last = state.settings.lastBackupDate ? new Date(state.settings.lastBackupDate) : new Date(0);
-  const diff = (new Date() - last) / (1000 * 60 * 60 * 24);
-  if (diff >= 7) {
-    const dataStr = JSON.stringify(state, null, 2);
-    const blob = new Blob([dataStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = 'agent-auto-backup-' + today + '.json'; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
-    state.settings.lastBackupDate = today; saveState();
-    addNotification(T('تم إنشاء نسخة احتياطية تلقائية أسبوعية'), 'info');
-  }
 }
 
 // ===================== KEYBOARD SHORTCUTS =====================
